@@ -171,12 +171,12 @@ func (s *Server) ListSessions(_ context.Context, req acp.ListSessionsRequest) (a
 	}
 	out := []acp.SessionInfo{}
 	for _, info := range infos {
-		if info.MessageCount == 0 || (req.Cwd != nil && !sameDir(*req.Cwd, info.Cwd)) {
+		if req.Cwd != nil && !sameDir(*req.Cwd, info.Cwd) {
 			continue
 		}
 		si := acp.SessionInfo{SessionId: acp.SessionId(info.ID), Cwd: info.Cwd, UpdatedAt: acp.Ptr(info.Updated.UTC().Format(time.RFC3339))}
-		if info.FirstMessage != "" {
-			si.Title = acp.Ptr(info.FirstMessage)
+		if info.Title != "" {
+			si.Title = acp.Ptr(info.Title)
 		}
 		out = append(out, si)
 	}

@@ -33,6 +33,23 @@ func UserText(m agentcore.Message) (text string, ok bool) {
 	return "", false
 }
 
+// sessionTitle is what a session shows as in lists: the user's message on
+// one line of at most 80 runes.
+func sessionTitle(m agentcore.Message) (string, bool) {
+	if m.Role != litellm.RoleUser {
+		return "", false
+	}
+	text, ok := UserText(m)
+	if !ok {
+		return "", false
+	}
+	text = strings.Join(strings.Fields(text), " ")
+	if r := []rune(text); len(r) > 80 {
+		text = string(r[:77]) + "..."
+	}
+	return text, true
+}
+
 // HiddenToolCall reports bookkeeping calls that frontends leave out of the
 // transcript: todo_write, shown as the todo list, and auto-memory reads,
 // which load context the way AGENTS.md does.

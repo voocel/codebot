@@ -63,13 +63,13 @@ func resume(a *app.App) Command {
 		current := a.Current().ID()
 		var items []panel.Item
 		for _, s := range sessions {
-			title := strings.TrimSpace(s.FirstMessage)
+			title := s.Title
 			if title == "" {
-				title = "(empty)"
+				title = "(no text)"
 			}
 			items = append(items, panel.Item{
 				Title:   title,
-				Detail:  fmt.Sprintf("%s · %d messages", transcript.Ago(time.Since(s.Updated)), s.MessageCount),
+				Detail:  transcript.Ago(time.Since(s.Updated)),
 				Current: s.ID == current,
 				Value:   s.ID,
 			})
@@ -203,14 +203,6 @@ func status(a *app.App, version string) Command {
 	return Command{Name: "status", Description: "Show the conversation, usage, extensions and settings", Run: func(string) tea.Cmd {
 		conv := a.Current()
 		st := conv.Status()
-		var sess app.SessionInfo
-		if sessions, err := a.Sessions(); err == nil {
-			for _, s := range sessions {
-				if s.ID == conv.ID() {
-					sess = s
-				}
-			}
-		}
 		branch := conv.GitBranch()
 		history := conv.History()
 		load := func() []panel.Tab {
@@ -241,12 +233,9 @@ func status(a *app.App, version string) Command {
 			if branch != "" {
 				overview = append(overview, [2]string{"Branch", branch})
 			}
-			overview = append(overview, [2]string{"Session", ""}, [2]string{"ID", st.SessionID}, [2]string{"Messages", strconv.Itoa(len(history))})
-			if sess.Path != "" {
-				overview = append(overview,
-					[2]string{"Started", sess.Created.Format("2006-01-02 15:04") + " (" + transcript.Ago(time.Since(sess.Created)) + ")"},
-					[2]string{"File", transcript.ShortPath(sess.Path)})
-			}
+			overview = append(overview, [2]string{"Session", ""}, [2]string{"ID", st.SessionID}, [2]string{"Messages", strconv.Itoa(len(history))},
+				[2]string{"Started", st.Started.Format("2006-01-02 15:04") + " (" + transcript.Ago(time.Since(st.Started)) + ")"},
+				[2]string{"File", transcript.ShortPath(st.File)})
 			if st.Tasks > 0 {
 				overview = append(overview, [2]string{"Background", fmt.Sprintf("%d running · /tasks", st.Tasks)})
 			}

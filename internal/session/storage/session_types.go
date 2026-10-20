@@ -73,11 +73,10 @@ type State struct {
 }
 
 type SessionInfo struct {
-	ID           string
-	Path         string
-	Cwd          string
-	Created      time.Time
-	Updated      time.Time
-	MessageCount int    // messages of the conversation, not those the harness added
-	FirstMessage string // first user message, truncated to 80 runes
+	ID  string
+	Cwd string
+	// Updated is when the session last wrote to its file.
+	Updated time.Time
+	// Title is what the user's first message shows as.
+	Title string
 }

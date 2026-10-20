@@ -53,11 +53,11 @@ func (m *Model) loadRecent() tea.Cmd {
 	}
 }
 
-// setRecent skips the open session and empty ones.
+// setRecent skips the open session.
 func (m *Model) setRecent(sessions []app.SessionInfo) {
 	m.recent = m.recent[:0]
 	for _, s := range sessions {
-		if s.ID != m.conv.ID() && s.MessageCount > 0 && len(m.recent) < maxRecent {
+		if s.ID != m.conv.ID() && len(m.recent) < maxRecent {
 			m.recent = append(m.recent, s)
 		}
 	}
@@ -191,8 +191,7 @@ func (m *Model) recentRows(width int) (rows, ids []string) {
 	now := time.Now()
 	for _, s := range m.recent {
 		when := transcript.Ago(now.Sub(s.Updated))
-		title := strings.Join(strings.Fields(s.FirstMessage), " ")
-		title = ansi.Truncate(title, max(width-ansi.StringWidth(when)-2, 1), "…")
+		title := ansi.Truncate(s.Title, max(width-ansi.StringWidth(when)-2, 1), "…")
 		gap := max(width-ansi.StringWidth(title)-ansi.StringWidth(when), 1)
 		rows = append(rows, theme.Text.Render(title)+strings.Repeat(" ", gap)+theme.SubtleText.Render(when))
 		ids = append(ids, s.ID)

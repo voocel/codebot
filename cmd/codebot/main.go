@@ -17,7 +17,6 @@ import (
 	"github.com/voocel/codebot/internal/app"
 	"github.com/voocel/codebot/internal/infra/config"
 	"github.com/voocel/codebot/internal/interact"
-	"github.com/voocel/codebot/internal/session/storage"
 	"github.com/voocel/codebot/internal/ui/acp"
 	"github.com/voocel/codebot/internal/ui/print"
 	"github.com/voocel/codebot/internal/ui/tui"
@@ -245,7 +244,7 @@ func chooseSession(cwd string, latest, pick, interactive bool) (string, error) {
 	if !latest && !pick {
 		return "", nil
 	}
-	sessions, err := storage.NewManager(config.SessionsDir(cwd)).List()
+	sessions, err := app.ListSessions(cwd)
 	if err != nil {
 		return "", err
 	}
@@ -261,7 +260,7 @@ func chooseSession(cwd string, latest, pick, interactive bool) (string, error) {
 
 	fmt.Fprintf(os.Stderr, "Available sessions:\n")
 	for i, s := range sessions {
-		fmt.Fprintf(os.Stderr, "  %d. %s  %s  %s\n", i+1, s.Updated.Format("2006-01-02 15:04"), s.ID, s.FirstMessage)
+		fmt.Fprintf(os.Stderr, "  %d. %s  %s  %s\n", i+1, s.Updated.Format("2006-01-02 15:04"), s.ID, s.Title)
 	}
 	fmt.Fprintf(os.Stderr, "Select session number or id: ")
 	raw, err := bufio.NewReader(os.Stdin).ReadString('\n')

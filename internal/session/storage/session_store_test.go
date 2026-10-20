@@ -225,48 +225,43 @@ func TestManagerListsSessions(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
 	m := NewManager(dir)
-
-	older, err := m.Create("/work")
-	if err != nil {
-		t.Fatal(err)
-	}
-	reminder := agentcore.UserText("<system-reminder>x</system-reminder>")
-	reminder.Kind = "reminder"
-	for _, msg := range []agentcore.Message{reminder, agentcore.UserText("fix the bug"), agentcore.UserText("thanks")} {
-		if err := older.Append(msg); err != nil {
+	create := func(msgs ...agentcore.Message) *Store {
+		t.Helper()
+		s, err := m.Create("/work")
+		if err != nil {
 			t.Fatal(err)
 		}
+		for _, msg := range msgs {
+			if err := s.Append(msg); err != nil {
+				t.Fatal(err)
+			}
+		}
+		s.Close()
+		return s
 	}
-	older.Close()
+
+	reminder := agentcore.UserText("<system-reminder>x</system-reminder>")
+	reminder.Kind = "reminder"
+	older := create(reminder, agentcore.UserText("fix the bug"), agentcore.UserText("thanks"))
+	// Listing stops at the user's first message, so what follows it is
+	// never read.
+	appendRaw(t, older.Path(), "not json\n")
 	time.Sleep(10 * time.Millisecond)
-	newer, err := m.Create("/work")
-	if err != nil {
-		t.Fatal(err)
-	}
-	newer.Close()
+	newer := create(agentcore.UserText("add a test"))
+	create(reminder) // the user never wrote in it
 	if err := os.WriteFile(dir+"/stale.jsonl", []byte(`{"kind":"header","data":{"version":3}}`+"\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 
-	list, err := m.List()
+	list, err := m.List(func(msg agentcore.Message) (string, bool) { return msg.Text(), msg.Kind == "" })
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(list) != 2 || list[0].ID != newer.Header().SessionID {
+	if len(list) != 2 || list[0].ID != newer.Header().SessionID || list[0].Title != "add a test" {
 		t.Fatalf("list = %+v", list)
 	}
-	// The harness's reminder does not count as a conversation message.
-	if got := list[1]; got.MessageCount != 2 || got.FirstMessage != "fix the bug" || got.Cwd != "/work" {
+	if got := list[1]; got.ID != older.Header().SessionID || got.Title != "fix the bug" || got.Cwd != "/work" || !got.Updated.Before(list[0].Updated) {
 		t.Fatalf("info = %+v", got)
-	}
-
-	store, state, err := m.Open(older.Header().SessionID)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer store.Close()
-	if len(state.Messages) != 3 {
-		t.Fatalf("messages = %d", len(state.Messages))
 	}
 }
 

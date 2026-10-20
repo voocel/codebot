@@ -64,33 +64,51 @@ func (sess *session) onAgentEvent(ev agentcore.Event) {
 			sess.send(acp.UpdateAgentMessageText("\n\n*(The response broke off and starts over.)*\n\n"))
 		}
 	case agentcore.ToolStart:
-		if app.HiddenToolCall(e.Call.Name, e.Call.Args) {
-			return
-		}
-		label := ""
-		if e.Call.Tool != nil {
-			label = e.Call.Tool.Label
-		}
-		sess.send(sess.startCall(e.Call.ID, e.Call.Name, e.Call.Args, label))
+		sess.callStarted(e.Call)
 	case agentcore.ToolEnd:
-		if e.Call.Name == todo.ToolName {
-			if !e.Result.IsError {
-				sess.send(plan(e.Call.Args))
-			}
-			return
+		sess.callEnded(e.Call, e.Result.IsError, e.Result.Text())
+	}
+}
+
+// callStarted and callEnded show a call the same live and in a replay.
+// callStarted reports whether the call shows.
+func (sess *session) callStarted(call agentcore.ToolCall) bool {
+	if app.HiddenToolCall(call.Name, call.Args) {
+		return false
+	}
+	label := ""
+	if call.Tool != nil {
+		label = call.Tool.Label
+	}
+	cwd := sess.conv.Cwd()
+	title, locations := describe(call.Name, call.Args, label, cwd)
+	sess.send(acp.StartToolCall(acp.ToolCallId(call.ID), title,
+		acp.WithStartKind(toolKind(call.Name)),
+		acp.WithStartStatus(acp.ToolCallStatusInProgress),
+		acp.WithStartLocations(locations),
+		acp.WithStartContent(diff(call.Name, call.Args, cwd)),
+		acp.WithStartRawInput(rawJSON(call.Args)),
+	))
+	return true
+}
+
+// callEnded shows the call's result, or for todo_write the client's plan.
+func (sess *session) callEnded(call agentcore.ToolCall, failed bool, output string) {
+	switch {
+	case call.Name == todo.ToolName:
+		if !failed {
+			sess.send(plan(call.Args))
 		}
-		if app.HiddenToolCall(e.Call.Name, e.Call.Args) {
-			return
-		}
-		sess.send(result(e.Call.ID, e.Call.Name, e.Result.IsError, e.Result.Text()))
+	case !app.HiddenToolCall(call.Name, call.Args):
+		sess.send(result(call.ID, call.Name, failed, output))
 	}
 }
 
 // replay sends the conversation so far the way it went live, for a client
 // loading the session.
 func (sess *session) replay() {
-	calls := map[string]litellm.ToolUseBlock{}
-	var open []string // calls without a result yet
+	calls := map[string]agentcore.ToolCall{}
+	var open []string // shown calls without a result yet
 	for _, m := range sess.conv.History() {
 		switch m.Role {
 		case litellm.RoleUser:
@@ -118,27 +136,16 @@ func (sess *session) replay() {
 						sess.send(acp.UpdateAgentMessageText(b.Text))
 					}
 				case litellm.ToolUseBlock:
-					calls[b.ID] = b
-					if args := json.RawMessage(b.Arguments); !app.HiddenToolCall(b.Name, args) {
-						sess.send(sess.startCall(b.ID, b.Name, args, ""))
+					call := agentcore.ToolCall{ID: b.ID, Name: b.Name, Args: json.RawMessage(b.Arguments)}
+					calls[b.ID] = call
+					if sess.callStarted(call) {
 						open = append(open, b.ID)
 					}
 				}
 			}
 		case litellm.RoleTool:
-			r, ok := m.ToolResult()
-			if !ok {
-				continue
-			}
-			call := calls[r.ToolUseID]
-			args := json.RawMessage(call.Arguments)
-			switch {
-			case call.Name == todo.ToolName:
-				if !r.IsError {
-					sess.send(plan(args))
-				}
-			case !app.HiddenToolCall(call.Name, args):
-				sess.send(result(r.ToolUseID, call.Name, r.IsError, m.Text()))
+			if r, ok := m.ToolResult(); ok {
+				sess.callEnded(calls[r.ToolUseID], r.IsError, m.Text())
 				open = remove(open, r.ToolUseID)
 			}
 		}
@@ -180,18 +187,6 @@ func plan(args json.RawMessage) acp.SessionUpdate {
 		entries = append(entries, acp.PlanEntry{Content: it.Content, Status: acp.PlanEntryStatus(it.Status), Priority: acp.PlanEntryPriorityMedium})
 	}
 	return acp.SessionUpdate{Plan: &acp.SessionUpdatePlan{Entries: entries}}
-}
-
-func (sess *session) startCall(id, name string, args json.RawMessage, label string) acp.SessionUpdate {
-	cwd := sess.conv.Cwd()
-	title, locations := describe(name, args, label, cwd)
-	return acp.StartToolCall(acp.ToolCallId(id), title,
-		acp.WithStartKind(toolKind(name)),
-		acp.WithStartStatus(acp.ToolCallStatusInProgress),
-		acp.WithStartLocations(locations),
-		acp.WithStartContent(diff(name, args, cwd)),
-		acp.WithStartRawInput(rawJSON(args)),
-	)
 }
 
 // describe titles a call and names the file it reads or changes, which a

@@ -279,8 +279,13 @@ func (a *App) Current() *Conversation {
 
 type SessionInfo = storage.SessionInfo
 
-// Sessions returns the workspace's sessions, newest first.
-func (a *App) Sessions() ([]SessionInfo, error) { return a.sessions.List() }
+// Sessions returns the workspace's sessions the user wrote in, newest first.
+func (a *App) Sessions() ([]SessionInfo, error) { return a.sessions.List(sessionTitle) }
+
+// ListSessions is Sessions before an App boots for cwd.
+func ListSessions(cwd string) ([]SessionInfo, error) {
+	return storage.NewManager(config.SessionsDir(cwd)).List(sessionTitle)
+}
 
 // Subscribe delivers App events and the events of every open conversation,
 // one at a time in order. fn runs on the goroutine

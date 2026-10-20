@@ -62,7 +62,10 @@ func connect(ctx context.Context, name string, cfg config.MCPServer, authz *auth
 
 	discover, err := sdk.Discover(connectCtx)
 	if err != nil {
-		return nil, errors.Join(fmt.Errorf("connect to %s: %w%s", name, err, stderr.said()), c.Close())
+		// Close waits for the server to exit, which ends the copy of its
+		// stderr, so said comes after it.
+		closeErr := c.Close()
+		return nil, errors.Join(fmt.Errorf("connect to %s: %w%s", name, err, stderr.said()), closeErr)
 	}
 	c.discover = discover
 

@@ -1179,6 +1179,10 @@ func TestPromptInvokesSkillCommands(t *testing.T) {
 	if _, in := prompt(litellm.Text("/init  the tests ")); in.Kind != kindSkill || in.Blocks[0].(litellm.TextBlock).Text != "/init the tests" {
 		t.Errorf("/init went in as %q %q, want the skill", in.Kind, in.Text())
 	}
+	// The skill as typed titles the session.
+	if list, err := e.app.Sessions(); err != nil || len(list) != 1 || list[0].Title != "/init the tests" {
+		t.Errorf("sessions = %+v, %v; want the one titled by the skill", list, err)
+	}
 	for _, typed := range []string{"/hidden now", "/usr/bin is gone"} {
 		if _, in := prompt(litellm.Text(typed)); in.Kind != "" || in.Text() != typed {
 			t.Errorf("%q went in as %q %q, want the text as it is", typed, in.Kind, in.Text())

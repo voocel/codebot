@@ -13,6 +13,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/voocel/agentcore"
 	"github.com/voocel/litellm"
@@ -67,6 +68,8 @@ type RunSpec struct {
 
 type Status struct {
 	SessionID string
+	Started   time.Time
+	File      string // the session's log
 	Provider  string
 	Model     string
 	Effort    string
@@ -138,7 +141,7 @@ func Open(store *storage.Store, state storage.State, spec RunSpec) (*Session, er
 		return nil, err
 	}
 	s.agent.Subscribe(s.observe)
-	s.status = Status{SessionID: s.id, Usage: state.Usage, Compactions: state.Compactions}
+	s.status = Status{SessionID: s.id, Started: store.Header().Created, File: store.Path(), Usage: state.Usage, Compactions: state.Compactions}
 	s.refreshStatus()
 	go s.loop()
 	return s, nil

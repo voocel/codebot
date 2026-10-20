@@ -11,7 +11,6 @@ import (
 
 	"github.com/voocel/agentcore"
 	"github.com/voocel/codebot/internal/lib/filelock"
-	"github.com/voocel/litellm"
 )
 
 type Manager struct {
@@ -22,9 +21,12 @@ func NewManager(dir string) *Manager {
 	return &Manager{dir: dir}
 }
 
-// List returns sessions newest first, skipping files that are unreadable or
-// from another version.
-func (m *Manager) List() ([]SessionInfo, error) {
+// List returns the sessions the user wrote in, newest first, skipping files
+// that are unreadable or from another version. title returns what a message
+// of the user shows as, and false for any other message. Each file is read
+// only up to the user's first message, so listing costs the same however
+// long the sessions ran.
+func (m *Manager) List(title func(agentcore.Message) (string, bool)) ([]SessionInfo, error) {
 	entries, err := os.ReadDir(m.dir)
 	if err != nil {
 		if os.IsNotExist(err) {
@@ -38,10 +40,17 @@ func (m *Manager) List() ([]SessionInfo, error) {
 		if e.IsDir() || !strings.HasSuffix(e.Name(), ".jsonl") {
 			continue
 		}
-		info, err := readSessionInfo(filepath.Join(m.dir, e.Name()))
+		fi, err := e.Info()
 		if err != nil {
 			continue
 		}
+		info, ok, err := readSessionInfo(filepath.Join(m.dir, e.Name()), title)
+		if err != nil || !ok {
+			continue
+		}
+		// The file is only ever appended to, so it was last changed by
+		// the last entry.
+		info.Updated = fi.ModTime()
 		sessions = append(sessions, info)
 	}
 	sort.Slice(sessions, func(i, j int) bool {
@@ -72,14 +81,18 @@ func (m *Manager) Create(cwd string) (*Store, error) {
 	return create(m.dir, cwd)
 }
 
-func readSessionInfo(path string) (SessionInfo, error) {
+// errFound ends a scan at the message it looked for.
+var errFound = errors.New("found")
+
+// readSessionInfo reads path up to the user's first message; ok is false
+// when there is none.
+func readSessionInfo(path string, title func(agentcore.Message) (string, bool)) (info SessionInfo, ok bool, err error) {
 	f, err := os.Open(path)
 	if err != nil {
-		return SessionInfo{}, err
+		return SessionInfo{}, false, err
 	}
 	defer f.Close()
 
-	info := SessionInfo{Path: path}
 	first := true
 	_, err = scanJSONLines(f, func(line []byte) error {
 		var e entry
@@ -95,38 +108,23 @@ func readSessionInfo(path string) (SessionInfo, error) {
 			if h.Version != currentVersion {
 				return fmt.Errorf("unsupported session version %d", h.Version)
 			}
-			info.ID, info.Cwd, info.Created, info.Updated = h.SessionID, h.Cwd, h.Created, h.Created
-		}
-		if e.Timestamp.After(info.Updated) {
-			info.Updated = e.Timestamp
+			info.ID, info.Cwd = h.SessionID, h.Cwd
+			return nil
 		}
 		if e.Kind != entryMessage {
 			return nil
 		}
-		var m struct{ Kind string }
-		if json.Unmarshal(e.Data, &m) != nil || m.Kind != "" {
-			return nil // the harness's own
+		var m agentcore.Message
+		if err := json.Unmarshal(e.Data, &m); err != nil {
+			return err
 		}
-		info.MessageCount++
-		if info.FirstMessage == "" {
-			info.FirstMessage = userText(e.Data)
+		if info.Title, ok = title(m); ok {
+			return errFound
 		}
 		return nil
 	})
-	if err == nil && first {
-		err = errors.New("empty file")
+	if errors.Is(err, errFound) {
+		err = nil
 	}
-	return info, err
-}
-
-func userText(data json.RawMessage) string {
-	var msg agentcore.Message
-	if json.Unmarshal(data, &msg) != nil || msg.Role != litellm.RoleUser {
-		return ""
-	}
-	text := msg.Text()
-	if r := []rune(text); len(r) > 80 {
-		text = string(r[:77]) + "..."
-	}
-	return text
+	return info, ok, err
 }
