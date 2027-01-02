@@ -9,12 +9,13 @@ import (
 	"time"
 
 	"github.com/voocel/codebot/internal/infra/config"
+	"github.com/voocel/codebot/internal/testutil"
 )
 
 // The system prompt is the cached prefix; anything that changes belongs in a
 // Part.
 func TestSystemHoldsNothingThatChanges(t *testing.T) {
-	t.Setenv("HOME", t.TempDir())
+	testutil.SetHome(t, t.TempDir())
 	cwd := t.TempDir()
 
 	system := System(cwd)
@@ -26,7 +27,7 @@ func TestSystemHoldsNothingThatChanges(t *testing.T) {
 }
 
 func TestSystemFiles(t *testing.T) {
-	t.Setenv("HOME", t.TempDir())
+	testutil.SetHome(t, t.TempDir())
 	cwd := t.TempDir()
 	write := func(name, content string) {
 		if err := os.WriteFile(filepath.Join(cwd, name), []byte(content), 0o644); err != nil {
@@ -51,7 +52,7 @@ func TestProjectFilesStayInTheProject(t *testing.T) {
 		t.Skip("symlinks")
 	}
 	home, root := t.TempDir(), t.TempDir()
-	t.Setenv("HOME", home)
+	testutil.SetHome(t, home)
 	secret := filepath.Join(home, ".git-credentials")
 	if err := os.WriteFile(secret, []byte("https://me:SECRET@github.com"), 0o600); err != nil {
 		t.Fatal(err)
@@ -98,7 +99,7 @@ func TestProjectFilesStayInTheProject(t *testing.T) {
 // An empty part renders as "None." to retract its earlier content. An empty
 // MEMORY.md gets a placeholder because the instructions promise it is there.
 func TestPartWithNothingToTellSaysSo(t *testing.T) {
-	t.Setenv("HOME", t.TempDir())
+	testutil.SetHome(t, t.TempDir())
 	if got := MCP("").Text(); got != "# MCP Server Instructions\n\nNone." {
 		t.Fatalf("text = %q", got)
 	}

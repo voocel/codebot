@@ -62,12 +62,14 @@ func (s *Sandbox) wrap(argv []string, p policy) []string {
 			args = append(args, "--ro-bind", path, path)
 		}
 	}
-	for _, path := range p.credentials {
-		args = hide(args, path)
+	// Hide credentials and services that can run commands outside the sandbox.
+	// Mount each target once, even when /var/run links to /run.
+	hidden := append(p.credentials, fmt.Sprintf("/run/user/%d", os.Getuid()),
+		"/run/docker.sock", "/var/run/docker.sock", "/run/podman/podman.sock", "/run/containerd/containerd.sock")
+	for i, path := range hidden {
+		hidden[i] = resolved(path)
 	}
-	// Services that would run a command outside: the user's session bus and
-	// container engines.
-	for _, path := range []string{fmt.Sprintf("/run/user/%d", os.Getuid()), "/run/docker.sock", "/var/run/docker.sock", "/run/podman/podman.sock", "/run/containerd/containerd.sock"} {
+	for _, path := range uniq(hidden) {
 		args = hide(args, path)
 	}
 	return append(append(args, "--"), argv...)

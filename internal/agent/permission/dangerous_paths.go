@@ -160,11 +160,7 @@ func hasPathSegment(p, name string) bool {
 // file not yet written resolves through its parent directories, so a write
 // through a link into .codebot/skills counts as one there.
 func dangerousPathCandidates(workspace, raw string) []string {
-	p := raw
-	if !filepath.IsAbs(p) && workspace != "" {
-		p = filepath.Join(workspace, p)
-	}
-	p = filepath.Clean(p)
+	p := absPath(workspace, raw)
 	out := []string{p}
 	if resolved := resolveSymlinks(p); resolved != p {
 		out = append(out, resolved)

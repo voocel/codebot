@@ -14,13 +14,14 @@ import (
 	"github.com/voocel/codebot/internal/agent/subagent"
 	"github.com/voocel/codebot/internal/extension/plugin"
 	"github.com/voocel/codebot/internal/infra/config"
+	"github.com/voocel/codebot/internal/testutil"
 )
 
 // project creates a home and a git repository, with cwd a directory below
 // its root.
 func project(t *testing.T) (home, root, cwd string) {
 	home, root = t.TempDir(), t.TempDir()
-	t.Setenv("HOME", home)
+	testutil.SetHome(t, home)
 	cwd = filepath.Join(root, "sub")
 	for _, d := range []string{filepath.Join(root, ".git"), cwd} {
 		if err := os.MkdirAll(d, 0o755); err != nil {
@@ -112,7 +113,7 @@ func TestSkillPrecedence(t *testing.T) {
 
 func TestTheHomeDirectoryIsNoProject(t *testing.T) {
 	home := t.TempDir()
-	t.Setenv("HOME", home)
+	testutil.SetHome(t, home)
 	writeSkill(t, filepath.Join(home, ".codebot", "skills"), "mine", "!`date`")
 	s := load(t, home, false)
 	if s.Trust.Root != "" || len(s.Trust.Surface) > 0 || len(s.Shadowed) > 0 {
@@ -324,7 +325,7 @@ func TestProjectFilesStayInTheProject(t *testing.T) {
 
 // Two sessions may edit consents at once; the file lock keeps every edit.
 func TestConsentsEditedAtOnceAllHold(t *testing.T) {
-	t.Setenv("HOME", t.TempDir())
+	testutil.SetHome(t, t.TempDir())
 	if c, err := ReadConsents(); err != nil || c.Projects != nil {
 		t.Fatalf("read %+v, %v before any", c, err)
 	}
@@ -501,7 +502,8 @@ func TestPluginSurfaceIsWhereverItIs(t *testing.T) {
 		return PluginSurface(p)
 	}
 	one, two := surface(t.TempDir()), surface(t.TempDir())
-	want := []string{"mcp acme_db: ${PLUGIN_ROOT}/bin/db-mcp --conf ${PLUGIN_ROOT}/db.conf --data ${PLUGIN_DATA} env DB_HOME=${PLUGIN_ROOT}"}
+	cmd := filepath.Join("${PLUGIN_ROOT}", "bin", "db-mcp")
+	want := []string{"mcp acme_db: " + cmd + " --conf ${PLUGIN_ROOT}/db.conf --data ${PLUGIN_DATA} env DB_HOME=${PLUGIN_ROOT}"}
 	if !slices.Equal(told(one), want) || !slices.Equal(one, two) {
 		t.Errorf("surfaces\n%q\n%q", one, two)
 	}

@@ -2,6 +2,7 @@ package permission
 
 import (
 	"os"
+	"os/user"
 	"path/filepath"
 	"slices"
 	"testing"
@@ -115,7 +116,7 @@ func TestReadonlyBashReads(t *testing.T) {
 		"grep -ie x /etc/passwd":         {"x", "/etc/passwd"},
 		"rg --regexp=x /etc":             {"x", "/etc"},
 		"grep --file=/etc/x y":           {"/etc/x", "y"},
-		"cat ~/.ssh/id_rsa":              {filepath.Join(home, ".ssh/id_rsa")},
+		"cat ~/.ssh/id_rsa":              {home + "/.ssh/id_rsa"},
 		"ls":                             {"."}, // the working directory
 		"grep -r BEGIN":                  {"."},
 		"wc -l *.go":                     {"."},
@@ -144,7 +145,12 @@ func TestReadonlyBashReads(t *testing.T) {
 	}
 	// Another user's home is where the shell finds it, or nowhere it can
 	// tell.
-	if line := readShell("cat ~root/.ssh/id_rsa"); !line.readonly || len(line.reads) != 1 || !filepath.IsAbs(line.reads[0]) {
+	line := readShell("cat ~root/.ssh/id_rsa")
+	if _, err := user.Lookup("root"); err == nil {
+		if !line.readonly || len(line.reads) != 1 || !filepath.IsAbs(line.reads[0]) {
+			t.Errorf("~root: %+v", line)
+		}
+	} else if line.readonly {
 		t.Errorf("~root: %+v", line)
 	}
 	if line := readShell("cat ~nobody-here/x"); line.readonly {

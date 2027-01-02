@@ -20,6 +20,7 @@ import (
 	"github.com/voocel/codebot/internal/app"
 	"github.com/voocel/codebot/internal/infra/provider"
 	"github.com/voocel/codebot/internal/interact"
+	"github.com/voocel/codebot/internal/testutil"
 	"github.com/voocel/codebot/internal/ui/tui/commands"
 )
 
@@ -41,7 +42,7 @@ func boot(t *testing.T, replies ...litellmtest.Reply) *harness {
 func bootIn(t *testing.T, project map[string]any, replies ...litellmtest.Reply) *harness {
 	t.Helper()
 	home := t.TempDir()
-	t.Setenv("HOME", home)
+	testutil.SetHome(t, home)
 	t.Setenv("CODEBOT_THEME", "dark")
 	cwd := t.TempDir()
 	settings, _ := json.Marshal(map[string]any{
@@ -97,7 +98,11 @@ func bootIn(t *testing.T, project map[string]any, replies ...litellmtest.Reply) 
 		}
 	})
 	t.Cleanup(unsubscribe)
-	h.feed(tea.WindowSizeMsg{Width: 80, Height: 30})
+	width := 80
+	if project != nil {
+		width += len(cwd) // Keep the trust prompt on one line after the project path.
+	}
+	h.feed(tea.WindowSizeMsg{Width: width, Height: 30})
 	return h
 }
 
@@ -645,6 +650,9 @@ func TestStopAShellLine(t *testing.T) {
 	h := boot(t)
 	h.write("!echo hi")
 	h.press("enter")
+	if h.m.shell != nil {
+		await[shellDoneMsg](h)
+	}
 	h.shows("! echo hi", "hi")
 	if len(h.m.pending) > 0 {
 		t.Error("a shell line went to the agent")

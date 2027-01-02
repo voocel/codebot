@@ -5,11 +5,13 @@ import (
 	"path/filepath"
 	"slices"
 	"testing"
+
+	"github.com/voocel/codebot/internal/testutil"
 )
 
 func writeUserSettings(t *testing.T, data string) {
 	t.Helper()
-	t.Setenv("HOME", t.TempDir())
+	testutil.SetHome(t, t.TempDir())
 	if err := os.MkdirAll(filepath.Dir(UserSettingsPath()), 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -70,7 +72,7 @@ func TestApplySetupReplacesTheConnection(t *testing.T) {
 }
 
 func TestApplySetupChecksTheProvider(t *testing.T) {
-	t.Setenv("HOME", t.TempDir())
+	testutil.SetHome(t, t.TempDir())
 	if err := ApplySetup(SetupChoice{Provider: "ollama", Model: "llama3"}); err != nil {
 		t.Errorf("ollama without a key: %v", err)
 	}

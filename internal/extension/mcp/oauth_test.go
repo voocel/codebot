@@ -22,6 +22,7 @@ import (
 	sdkhttp "github.com/voocel/mcp-sdk-go/transport/streamhttp"
 
 	"github.com/voocel/codebot/internal/infra/config"
+	"github.com/voocel/codebot/internal/testutil"
 )
 
 // protectedServer is an MCP server behind a minimal authorization server
@@ -103,7 +104,7 @@ func protectedServer(t *testing.T) (endpoint string, revoke func()) {
 }
 
 func TestLoginToAnOAuthServer(t *testing.T) {
-	t.Setenv("HOME", t.TempDir())
+	testutil.SetHome(t, t.TempDir())
 	m := NewManager(nil)
 	defer m.Close()
 	endpoint, revoke := protectedServer(t)
@@ -135,7 +136,7 @@ func TestLoginToAnOAuthServer(t *testing.T) {
 		t.Fatalf("after login: %+v", failures)
 	}
 	info, err := os.Stat(oauthPath())
-	if err != nil || info.Mode().Perm() != 0o600 {
+	if err != nil || info.Mode() != testutil.PrivateFileMode() {
 		t.Fatalf("token file: %v %v", info, err)
 	}
 
@@ -154,7 +155,7 @@ func TestLoginToAnOAuthServer(t *testing.T) {
 }
 
 func TestOnlyOAuthServersLogIn(t *testing.T) {
-	t.Setenv("HOME", t.TempDir())
+	testutil.SetHome(t, t.TempDir())
 	m := NewManager(nil)
 	defer m.Close()
 	endpoint, _ := protectedServer(t)
@@ -180,7 +181,7 @@ func TestOnlyOAuthServersLogIn(t *testing.T) {
 }
 
 func TestAServerWithoutClientDocumentsNeedsARegisteredClient(t *testing.T) {
-	t.Setenv("HOME", t.TempDir())
+	testutil.SetHome(t, t.TempDir())
 	m := NewManager(nil)
 	defer m.Close()
 	endpoint, _ := protectedServer(t)

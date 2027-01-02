@@ -9,6 +9,8 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+
+	"github.com/voocel/codebot/internal/testutil"
 )
 
 // dir makes a directory outside the temp directory, which the sandbox lets
@@ -29,7 +31,7 @@ func dir(t *testing.T) string {
 
 func newSandbox(t *testing.T, network bool) *Sandbox {
 	t.Helper()
-	t.Setenv("HOME", dir(t))
+	testutil.SetHome(t, dir(t))
 	s, err := New(network)
 	if err != nil {
 		t.Skipf("no sandbox here: %v", err)
@@ -157,6 +159,9 @@ func TestReadsAllButCredentials(t *testing.T) {
 	s := newSandbox(t, false)
 	home := os.Getenv("HOME")
 	mkdir(t, filepath.Join(home, ".ssh"))
+	if err := os.Symlink(".ssh", filepath.Join(home, ".aws")); err != nil {
+		t.Fatal(err)
+	}
 	for name, body := range map[string]string{".ssh/id_ed25519": "key", ".netrc": "token", "notes": "plain"} {
 		if err := os.WriteFile(filepath.Join(home, name), []byte(body), 0o600); err != nil {
 			t.Fatal(err)
@@ -165,7 +170,7 @@ func TestReadsAllButCredentials(t *testing.T) {
 	if out, ok := sh(t, s, nil, nil, "cat ~/notes"); !ok || out != "plain" {
 		t.Errorf("read a plain file: %q, %v", out, ok)
 	}
-	for _, name := range []string{".ssh/id_ed25519", ".netrc"} {
+	for _, name := range []string{".ssh/id_ed25519", ".aws/id_ed25519", ".netrc"} {
 		if out, _ := sh(t, s, nil, nil, "cat ~/"+name); strings.Contains(out, "key") || strings.Contains(out, "token") {
 			t.Errorf("read %s: %q", name, out)
 		}

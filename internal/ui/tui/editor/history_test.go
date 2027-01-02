@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/voocel/codebot/internal/infra/config"
+	"github.com/voocel/codebot/internal/testutil"
 )
 
 // TestMain uses a temporary HOME so the history locks, kept in the user's
@@ -21,6 +22,7 @@ func TestMain(m *testing.M) {
 		panic(err)
 	}
 	os.Setenv("HOME", home)
+	os.Setenv("USERPROFILE", home)
 	code := m.Run()
 	os.RemoveAll(home)
 	os.Exit(code)
@@ -57,7 +59,7 @@ func TestHistoryCompactsAFileTooLarge(t *testing.T) {
 	if info.Size() > maxHistoryFile/2 {
 		t.Errorf("the file is %d bytes after compacting", info.Size())
 	}
-	if info.Mode().Perm() != 0o600 {
+	if info.Mode() != testutil.PrivateFileMode() {
 		t.Errorf("the file is %v", info.Mode().Perm())
 	}
 

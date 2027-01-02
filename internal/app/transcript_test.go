@@ -6,10 +6,11 @@ import (
 	"testing"
 
 	"github.com/voocel/codebot/internal/infra/config"
+	"github.com/voocel/codebot/internal/testutil"
 )
 
 func TestHiddenToolCall(t *testing.T) {
-	t.Setenv("HOME", t.TempDir())
+	testutil.SetHome(t, t.TempDir())
 	memory := config.MemoryFilePath(t.TempDir())
 	read := func(path string) json.RawMessage {
 		args, _ := json.Marshal(map[string]string{"file_path": path})

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -21,6 +22,7 @@ import (
 	"github.com/voocel/codebot/internal/infra/config"
 	"github.com/voocel/codebot/internal/infra/provider"
 	"github.com/voocel/codebot/internal/interact"
+	"github.com/voocel/codebot/internal/testutil"
 )
 
 // client drives a Server over the protocol's stream, as an editor does.
@@ -46,7 +48,7 @@ type message struct {
 func serve(t *testing.T, mode interact.Mode, replies ...litellmtest.Reply) *client {
 	t.Helper()
 	home := t.TempDir()
-	t.Setenv("HOME", home)
+	testutil.SetHome(t, home)
 	settings := `{"provider":"anthropic","model":"claude-haiku-4-5","snapshot":false,
 		"providers":{"anthropic":{"api_key":"test","models":["claude-haiku-4-5","claude-sonnet-4-5"]}}}`
 	skill := filepath.Join(home, ".codebot", "skills", "asker")
@@ -405,7 +407,8 @@ func TestASessionInAWorktree(t *testing.T) {
 func TestPromptContent(t *testing.T) {
 	c := serve(t, interact.ModeBalanced)
 	id := c.open(c.cwd)
-	uri := "file://" + filepath.Join(c.cwd, "README.md")
+	path := filepath.ToSlash(filepath.Join(c.cwd, "README.md"))
+	uri := (&url.URL{Scheme: "file", Path: "/" + strings.TrimPrefix(path, "/")}).String()
 	c.prompt(id,
 		text("explain "),
 		map[string]any{"type": "resource_link", "uri": uri, "name": "README.md"},

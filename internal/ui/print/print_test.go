@@ -20,6 +20,7 @@ import (
 	"github.com/voocel/codebot/internal/app"
 	"github.com/voocel/codebot/internal/infra/provider"
 	"github.com/voocel/codebot/internal/interact"
+	"github.com/voocel/codebot/internal/testutil"
 )
 
 // scriptModel answers with its replies in order, then "done".
@@ -64,7 +65,7 @@ func (m *scriptModel) factory(spec provider.ModelSpec) (agentcore.Model, error) 
 func boot(t *testing.T, model *scriptModel, cwd string) *app.App {
 	t.Helper()
 	home := t.TempDir()
-	t.Setenv("HOME", home)
+	testutil.SetHome(t, home)
 	settings := `{"provider":"anthropic","model":"claude-haiku-4-5","snapshot":false,
 		"providers":{"anthropic":{"api_key":"test","models":["claude-haiku-4-5"]}}}`
 	if err := os.MkdirAll(filepath.Join(home, ".codebot"), 0o700); err != nil {

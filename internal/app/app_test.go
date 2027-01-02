@@ -26,6 +26,7 @@ import (
 	"github.com/voocel/codebot/internal/infra/telemetry"
 	"github.com/voocel/codebot/internal/interact"
 	"github.com/voocel/codebot/internal/session"
+	"github.com/voocel/codebot/internal/testutil"
 )
 
 const timeout = 10 * time.Second
@@ -182,7 +183,7 @@ type setup struct {
 func boot(t *testing.T, s setup, models map[string]*fakeModel) *env {
 	t.Helper()
 	home := t.TempDir()
-	t.Setenv("HOME", home)
+	testutil.SetHome(t, home)
 	cwd := t.TempDir()
 	if s.git {
 		gitInit(t, cwd)
@@ -843,6 +844,10 @@ func TestPostStopValidationSendsTheAgentBackOnce(t *testing.T) {
 	}
 }
 
+func shellPath(path string) string {
+	return "'" + strings.ReplaceAll(filepath.ToSlash(path), "'", "'\\''") + "'"
+}
+
 // A sub-agent's edits also run the PostToolUse hooks and the validation
 // after them.
 func TestSubagentEditsAreValidated(t *testing.T) {
@@ -855,7 +860,7 @@ func TestSubagentEditsAreValidated(t *testing.T) {
 	)
 	posted := filepath.Join(t.TempDir(), "posted")
 	hooks := map[string]any{
-		"PostToolUse":        []map[string]any{{"type": "command", "matcher": "write", "command": "touch " + posted}},
+		"PostToolUse":        []map[string]any{{"type": "command", "matcher": "write", "command": "touch " + shellPath(posted)}},
 		"PostStopValidation": []map[string]any{{"type": "command", "command": "echo broken; exit 1"}},
 	}
 	e := boot(t, setup{mode: interact.ModeTrust, settings: map[string]any{"hooks": hooks}}, map[string]*fakeModel{"claude-sonnet-4-5": model})
@@ -885,7 +890,7 @@ func TestSubagentEditsAreValidated(t *testing.T) {
 
 func TestNotificationHookFiresWhenTheAgentIsDone(t *testing.T) {
 	out := filepath.Join(t.TempDir(), "notified")
-	hooks := map[string]any{"Notification": []map[string]any{{"type": "command", "command": "cat > " + out}}}
+	hooks := map[string]any{"Notification": []map[string]any{{"type": "command", "command": "cat > " + shellPath(out)}}}
 	e := boot(t, setup{settings: map[string]any{"hooks": hooks}}, map[string]*fakeModel{"claude-sonnet-4-5": script(text("hello"))})
 
 	e.submit("hi")

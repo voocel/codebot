@@ -10,6 +10,7 @@ import (
 	agentcoretools "github.com/voocel/agentcore/tools"
 
 	"github.com/voocel/codebot/internal/interact"
+	"github.com/voocel/codebot/internal/testutil"
 )
 
 type approveFunc func(context.Context, interact.Approval) (interact.Verdict, error)
@@ -49,7 +50,7 @@ func newEngine(t *testing.T, cfg engineCfg) testEngine {
 	if cfg.Cwd == "" {
 		cfg.Cwd = t.TempDir()
 	}
-	t.Setenv("HOME", t.TempDir()) // approvals are stored under the home
+	testutil.SetHome(t, t.TempDir()) // approvals are stored under the home
 	e, err := NewEngine(Config{Cwd: cfg.Cwd, Rules: cfg.Rules, Roots: cfg.Roots, OnAudit: cfg.OnAudit})
 	if err != nil {
 		t.Fatal(err)

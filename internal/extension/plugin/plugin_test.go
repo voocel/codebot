@@ -48,12 +48,13 @@ func TestReadsAPlugin(t *testing.T) {
 			"npx": {"type": "stdio", "command": "npx", "cwd": "${PLUGIN_DATA}"}
 		}}`,
 	})
-	p, problems, err := Read(dir, "/data/acme-tools")
+	data := filepath.Join(t.TempDir(), "acme-tools")
+	p, problems, err := Read(dir, data)
 	if err != nil {
 		t.Fatal(err)
 	}
 	root, _ := filepath.EvalSymlinks(dir)
-	if p.Name != "acme-tools" || p.Version != "1.2.0" || p.Description != "Tools" || p.Root != root || p.Data != "/data/acme-tools" {
+	if p.Name != "acme-tools" || p.Version != "1.2.0" || p.Description != "Tools" || p.Root != root || p.Data != data {
 		t.Errorf("plugin %+v", p)
 	}
 	if len(p.Skills) != 1 || p.Skills[0].Name != "release" || len(p.Skills[0].Privileges()) != 1 {
@@ -61,10 +62,10 @@ func TestReadsAPlugin(t *testing.T) {
 	}
 	want := map[string]config.MCPServer{
 		"db": {Type: "stdio", Command: filepath.Join(root, "bin", "db"), Cwd: root,
-			Args: []string{"--data", "/data/acme-tools/db", "${HOME}"},
-			Env:  map[string]string{"CONFIG": root + "/c.json", "PLUGIN_ROOT": root, "PLUGIN_DATA": "/data/acme-tools"}},
+			Args: []string{"--data", data + "/db", "${HOME}"},
+			Env:  map[string]string{"CONFIG": root + "/c.json", "PLUGIN_ROOT": root, "PLUGIN_DATA": data}},
 		"api": {Type: "http", URL: "https://api.example/mcp", Headers: map[string]string{"X-Tenant": "${TENANT}"}},
-		"npx": {Type: "stdio", Command: "npx", Cwd: "/data/acme-tools", Env: map[string]string{"PLUGIN_ROOT": root, "PLUGIN_DATA": "/data/acme-tools"}},
+		"npx": {Type: "stdio", Command: "npx", Cwd: data, Env: map[string]string{"PLUGIN_ROOT": root, "PLUGIN_DATA": data}},
 	}
 	if got, want := fmt.Sprint(p.MCP), fmt.Sprint(want); got != want {
 		t.Errorf("MCP\n got %s\nwant %s", got, want)
@@ -160,35 +161,37 @@ func TestSymlinksStayInside(t *testing.T) {
 }
 
 func TestParseSource(t *testing.T) {
+	base := t.TempDir()
+	abs := filepath.Join(base, "abs", "plugin")
 	home, _ := os.UserHomeDir()
 	for raw, want := range map[string]Source{
-		"github.com/acme/tools":                       {URL: "https://github.com/acme/tools"},
-		"github.com/acme/tools#v1.2.0":                {URL: "https://github.com/acme/tools", Ref: "v1.2.0"},
-		"https://git.example.com/team/lint.git#main":  {URL: "https://git.example.com/team/lint.git", Ref: "main"},
-		"git@github.com:acme/tools.git":               {URL: "git@github.com:acme/tools.git"},
-		"ssh://git@host/acme/tools":                   {URL: "ssh://git@host/acme/tools"},
-		"./tools/plugin":                              {Dir: "/base/tools/plugin"},
-		"../plugin":                                   {Dir: "/plugin"},
-		"/abs/plugin":                                 {Dir: "/abs/plugin"},
-		"~/plugins/x":                                 {Dir: filepath.Join(home, "plugins/x")},
+		"github.com/acme/tools":                      {URL: "https://github.com/acme/tools"},
+		"github.com/acme/tools#v1.2.0":               {URL: "https://github.com/acme/tools", Ref: "v1.2.0"},
+		"https://git.example.com/team/lint.git#main": {URL: "https://git.example.com/team/lint.git", Ref: "main"},
+		"git@github.com:acme/tools.git":              {URL: "git@github.com:acme/tools.git"},
+		"ssh://git@host/acme/tools":                  {URL: "ssh://git@host/acme/tools"},
+		"./tools/plugin":                             {Dir: filepath.Join(base, "tools", "plugin")},
+		"../plugin":                                  {Dir: filepath.Join(filepath.Dir(base), "plugin")},
+		abs:                                          {Dir: abs},
+		"~/plugins/x":                                {Dir: filepath.Join(home, "plugins/x")},
 		"github.com/acme/plugins//plugins/tools#main": {URL: "https://github.com/acme/plugins", Path: "plugins/tools", Ref: "main"},
 		"https://git.example.com/a/b.git//x#v1":       {URL: "https://git.example.com/a/b.git", Path: "x", Ref: "v1"},
 		"git@github.com:acme/plugins.git//tools":      {URL: "git@github.com:acme/plugins.git", Path: "tools"},
 		"https://github.com/acme/market/":             {URL: "https://github.com/acme/market"},
 		"git.example.com:8443/team/lint#v2":           {URL: "https://git.example.com:8443/team/lint", Ref: "v2"},
 	} {
-		got, err := ParseSource(raw, "/base")
+		got, err := ParseSource(raw, base)
 		if err != nil || got != want {
 			t.Errorf("%s: %+v, %v", raw, got, err)
 		}
-		if again, err := ParseSource(got.String(), "/base"); got.Dir == "" && (err != nil || again != got) {
+		if again, err := ParseSource(got.String(), base); got.Dir == "" && (err != nil || again != got) {
 			t.Errorf("%s told as %s reads %+v, %v", raw, got, again, err)
 		}
 	}
 	for _, raw := range []string{"acme-tools", "http://github.com/acme/tools", "ext::sh -c touch% /tmp/x", "github.com/acme/tools#-upload-pack=x", "file:///tmp/x", "",
 		"github.com/acme/plugins//../x", "github.com/acme/plugins//", "github.com/acme/plugins//a/../b", "github.com/acme/plugins///abs",
 		".codebot/plugins/kit", "plugins/kit/x", "-x/acme/tools"} {
-		if _, err := ParseSource(raw, "/base"); err == nil {
+		if _, err := ParseSource(raw, base); err == nil {
 			t.Errorf("%s parsed", raw)
 		}
 	}
@@ -350,7 +353,8 @@ func TestCodebotNamespace(t *testing.T) {
 	if err := os.Symlink(outside, filepath.Join(agents, "away.md")); err != nil {
 		t.Fatal(err)
 	}
-	p, problems, err := Read(dir, "/data/acme-tools")
+	data := filepath.Join(t.TempDir(), "acme-tools")
+	p, problems, err := Read(dir, data)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -358,7 +362,7 @@ func TestCodebotNamespace(t *testing.T) {
 		t.Errorf("problems %v: want the http, Stop, env and outside ones", problems)
 	}
 	hooks := p.Hooks["PreToolUse"]
-	if len(p.Hooks) != 1 || len(hooks) != 1 || hooks[0].Env["PLUGIN_ROOT"] != p.Root || hooks[0].Env["PLUGIN_DATA"] != "/data/acme-tools" {
+	if len(p.Hooks) != 1 || len(hooks) != 1 || hooks[0].Env["PLUGIN_ROOT"] != p.Root || hooks[0].Env["PLUGIN_DATA"] != data {
 		t.Errorf("hooks %+v", p.Hooks)
 	}
 	if len(p.Agents) != 1 || p.Agents[0].Name != "reviewer" {
@@ -392,7 +396,7 @@ func TestDataDir(t *testing.T) {
 	if fork := dir("github.com/fork/tools"); fork == v1 {
 		t.Error("two repositories share their data")
 	}
-	if local := dir("/src/tools"); local == v1 || !strings.HasPrefix(filepath.Base(local), "tools-") {
+	if local := dir(filepath.Join(t.TempDir(), "tools")); local == v1 || !strings.HasPrefix(filepath.Base(local), "tools-") {
 		t.Errorf("a local plugin: %s", local)
 	}
 }

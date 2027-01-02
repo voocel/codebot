@@ -550,6 +550,8 @@ func absPath(workspace, raw string) string {
 		return ""
 	case filepath.IsAbs(raw) || workspace == "":
 		return filepath.Clean(raw)
+	case os.IsPathSeparator(raw[0]): // Rooted on the current drive on Windows.
+		return filepath.Clean(filepath.VolumeName(workspace) + raw)
 	}
 	return filepath.Join(workspace, raw)
 }

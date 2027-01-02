@@ -15,6 +15,7 @@ import (
 	"github.com/voocel/litellm"
 
 	"github.com/voocel/codebot/internal/infra/config"
+	"github.com/voocel/codebot/internal/testutil"
 )
 
 // fakeList answers every listing with its models or its error, and records
@@ -33,7 +34,7 @@ func (f *fakeList) list(_ context.Context, c config.SetupChoice) ([]config.Setup
 // home gives the test its own settings, and no provider keys in the
 // environment.
 func home(t *testing.T) {
-	t.Setenv("HOME", t.TempDir())
+	testutil.SetHome(t, t.TempDir())
 	for _, p := range providers {
 		if p.env != "" {
 			t.Setenv(p.env, "")
@@ -392,7 +393,7 @@ func TestTheModelListScrolls(t *testing.T) {
 	}
 	press(w, "ctrl+u")
 	write(w, "M01")
-	if s := screen(w); !strings.Contains(s, "❯ m01") || strings.Contains(s, "Use") {
+	if s := screen(w); !strings.Contains(s, "❯ m01") || strings.Contains(s, `Use "`) {
 		t.Fatalf("an id in other case:\n%s", s)
 	}
 }

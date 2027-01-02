@@ -9,6 +9,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/voocel/codebot/internal/testutil"
 )
 
 func TestConnection(t *testing.T) {
@@ -179,7 +181,7 @@ func TestProjectRoot(t *testing.T) {
 	if got := ProjectRoot(alone); got != alone {
 		t.Errorf("root outside a repository = %s, want %s", got, alone)
 	}
-	t.Setenv("HOME", alone)
+	testutil.SetHome(t, alone)
 	if got := ProjectRoot(alone); got != "" {
 		t.Errorf("the home directory is the project %s", got)
 	}
@@ -210,7 +212,7 @@ func TestProjectSettingsStayInTheProject(t *testing.T) {
 		t.Skip("symlinks")
 	}
 	home, root := t.TempDir(), t.TempDir()
-	t.Setenv("HOME", home)
+	testutil.SetHome(t, home)
 	if err := os.MkdirAll(filepath.Join(root, ".git"), 0o755); err != nil {
 		t.Fatal(err)
 	}

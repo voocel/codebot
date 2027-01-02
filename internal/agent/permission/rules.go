@@ -166,8 +166,8 @@ func matchPath(pattern, path, workspace string, roots []string) bool {
 }
 
 func matchGlob(pattern, path string) bool {
-	pattern = strings.TrimSpace(pattern)
-	path = strings.TrimSpace(path)
+	pattern = filepath.FromSlash(strings.TrimSpace(pattern))
+	path = filepath.FromSlash(strings.TrimSpace(path))
 	if pattern == "" || path == "" {
 		return false
 	}

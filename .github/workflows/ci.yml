@@ -38,6 +38,8 @@ jobs:
 
       # Includes internal/arch, which enforces the package dependency rules.
       - name: Test
+        # The hook and MCP tests use sh, provided by Git Bash on Windows.
+        shell: bash
         run: go test -race ./...
 
       # The sandbox tests skip where the sandbox cannot start; here it must.
