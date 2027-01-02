@@ -88,10 +88,10 @@ github.com/santhosh-tekuri/jsonschema/v6 v6.0.2 h1:KRzFb2m7YtdldCEkzs6KqmJw4nqEV
 github.com/santhosh-tekuri/jsonschema/v6 v6.0.2/go.mod h1:JXeL+ps8p7/KNMjDQk3TCwPpBy0wYklyWTfbkIzdIFU=
 github.com/stretchr/testify v1.12.1 h1:EuwCh5fleGS7H32xRwO3wRGT7DxrDhLAT6FF8MpWDWE=
 github.com/stretchr/testify v1.12.1/go.mod h1:MDEgiDPPsNp5cuIrHPPCyornHKgEVbtFUmoNlxoYthg=
-github.com/voocel/agentcore v1.8.7 h1:ycyldIhx1Swgn32jvA9qxsaHARfh9kenGoY72MYoipM=
-github.com/voocel/agentcore v1.8.7/go.mod h1:FHeZ5ZiDA6keP0dWWO6CWkuUL9w6tbGTX7rmogWy4kI=
-github.com/voocel/litellm v1.9.5 h1:EDN9nb5RuBvKDzz1yCEX093oTsBG3iAPUHPEBoXPaCE=
-github.com/voocel/litellm v1.9.5/go.mod h1:5Vvdre2LITz9tOVY+FcEgfH3t2JozX0kIaa0Z1ivBhg=
+github.com/voocel/agentcore v1.8.8 h1:C59xWI20GO9oOPBjwCmnT6rDGlyJFOak/4v+Og+omY4=
+github.com/voocel/agentcore v1.8.8/go.mod h1:KUgRqj4QH+1Asg5k6sBbpuaQQV4CfE99lti9R/znF64=
+github.com/voocel/litellm v1.9.6 h1:fkmov9IWI5514lZjytIHsAyMTtp5SQsKC/RdMfQOL1g=
+github.com/voocel/litellm v1.9.6/go.mod h1:5Vvdre2LITz9tOVY+FcEgfH3t2JozX0kIaa0Z1ivBhg=
 github.com/voocel/litellm/otel v0.0.0-20261010162241-67708be74e44 h1:F5gyNfsp/Woo2YpI6gcKnfCgOoQva3vM3LbCfyA2hCA=
 github.com/voocel/litellm/otel v0.0.0-20261010162241-67708be74e44/go.mod h1:cdW1t3Rr3kU2GxiU/z78fD0fz35RHUyooXTgeyjObM4=
 github.com/voocel/mcp-sdk-go v1.4.0 h1:0uYjgbtIz0rmGdmEZ0ySS69DDutpdJD/37211hK810g=

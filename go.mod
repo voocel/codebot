@@ -9,8 +9,8 @@ require (
 	github.com/alecthomas/chroma/v2 v2.27.0
 	github.com/atotto/clipboard v0.1.4
 	github.com/coder/acp-go-sdk v0.13.5
-	github.com/voocel/agentcore v1.8.7
-	github.com/voocel/litellm v1.9.5
+	github.com/voocel/agentcore v1.8.8
+	github.com/voocel/litellm v1.9.6
 	github.com/voocel/litellm/otel v0.0.0-20261010162241-67708be74e44
 	github.com/voocel/mcp-sdk-go v1.4.0
 	github.com/yuin/goldmark v1.8.6
